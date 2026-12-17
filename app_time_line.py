@@ -1,4 +1,3 @@
-import pandas as pd
 import streamlit as st
 
 # Настройка страницы
@@ -131,39 +130,38 @@ if selected_era != "Все эпохи":
 else:
     filtered_events = events
 
-# Инициализация индекса текущего события в session_state
-if "event_idx" not in st.session_state:
-    st.session_state.event_idx = 0
+dates = [e["Дата"] for e in filtered_events]
 
-# Сброс индекса, если при смене фильтра он вышел за пределы списка
-if st.session_state.event_idx >= len(filtered_events):
-    st.session_state.event_idx = 0
+# Инициализация и проверка корректности состояния слайдера
+if (
+    "selected_date" not in st.session_state
+    or st.session_state.selected_date not in dates
+):
+    st.session_state.selected_date = dates[0]
+
+current_idx = dates.index(st.session_state.selected_date)
 
 
-# Функции для кнопок навигации
+# Колбэки для кнопок навигации (обновляют сам ключ слайдера)
 def prev_event():
-    if st.session_state.event_idx > 0:
-        st.session_state.event_idx -= 1
+    idx = dates.index(st.session_state.selected_date)
+    if idx > 0:
+        st.session_state.selected_date = dates[idx - 1]
 
 
 def next_event():
-    if st.session_state.event_idx < len(filtered_events) - 1:
-        st.session_state.event_idx += 1
+    idx = dates.index(st.session_state.selected_date)
+    if idx < len(dates) - 1:
+        st.session_state.selected_date = dates[idx + 1]
 
 
-# Слайдер выбора события по дате (если событий больше одного)
-if len(filtered_events) > 1:
-    selected_date = st.select_slider(
-        "Хронологическая шкала:",
-        options=[e["Дата"] for e in filtered_events],
-        value=filtered_events[st.session_state.event_idx]["Дата"],
-    )
-    # Синхронизация позиции слайдера с индексом
-    st.session_state.event_idx = [e["Дата"] for e in filtered_events].index(
-        selected_date
+# Слайдер привязан напрямую к session_state через key
+if len(dates) > 1:
+    st.select_slider(
+        "Хронологическая шкала:", options=dates, key="selected_date"
     )
 
-current = filtered_events[st.session_state.event_idx]
+current = filtered_events[current_idx]
 
 # Карточка события
 with st.container(border=True):
@@ -172,7 +170,7 @@ with st.container(border=True):
         st.caption(f"Эпоха: **{current['Эпоха']}**")
     with col_counter:
         st.markdown(
-            f"<div style='text-align: right; color: gray;'>{st.session_state.event_idx + 1} из {len(filtered_events)}</div>",
+            f"<div style='text-align: right; color: gray;'>{current_idx + 1} из {len(filtered_events)}</div>",
             unsafe_allow_html=True,
         )
 
@@ -185,13 +183,13 @@ with col_prev:
     st.button(
         "⬅️ Предыдущее",
         on_click=prev_event,
-        disabled=(st.session_state.event_idx == 0),
+        disabled=(current_idx == 0),
         use_container_width=True,
     )
 with col_next:
     st.button(
         "Следующее ➡️",
         on_click=next_event,
-        disabled=(st.session_state.event_idx == len(filtered_events) - 1),
+        disabled=(current_idx == len(filtered_events) - 1),
         use_container_width=True,
     )
